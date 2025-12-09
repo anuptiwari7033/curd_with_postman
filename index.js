@@ -6,9 +6,9 @@ const app = express();
 app.use(express.json());
 
 // ---- MongoDB Connection ----
-mongoose.connect("mongodb+srv://anup:Anup%40123@cluster0.iq7y4xo.mongodb.net/testDB", {
-    useNewUrlParser: true,
-    useUnifiedTopology: true
+mongoose.connect("mongodb+srv://anup:Anup%40123@cluster0.iq7y4xo.mongodb.net/crud?retryWrites=true&w=majority", {
+    // useNewUrlParser: true,
+    // useUnifiedTopology: true
 })
 .then(() => console.log("MongoDB Connected ✔️"))
 .catch(err => console.log("Mongo Error:", err));
