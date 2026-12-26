@@ -1,76 +1,71 @@
+require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const User = require("./models/User");
 
+const PORT = process.env.PORT || 5000;
+
+if (!process.env.MONGO_URI) {
+    console.error("Missing MONGO_URI. Copy .env.example to .env and fill it in.");
+    process.exit(1);
+}
+
 const app = express();
 app.use(express.json());
 
-// ---- MongoDB Connection ----
-mongoose.connect("mongodb+srv://anup:Anup%40123@cluster0.iq7y4xo.mongodb.net/crud?retryWrites=true&w=majority", {
-    // useNewUrlParser: true,
-    // useUnifiedTopology: true
-})
-.then(() => console.log("MongoDB Connected ✔️"))
-.catch(err => console.log("Mongo Error:", err));
-
-// -----------------------------
-// CREATE (POST)
+// Create
 app.post("/users", async (req, res) => {
-    try {
-        const user = await User.create(req.body);
-        res.status(201).send({ message: "User Created", data: user });
-    } catch (err) {
-        res.status(400).send({ error: err.message });
-    }
+    const user = await User.create(req.body);
+    res.status(201).send({ message: "User Created", data: user });
 });
 
-// READ ALL (GET)
+// Read all
 app.get("/users", async (req, res) => {
     const users = await User.find();
     res.send({ message: "All Users", data: users });
 });
 
-// READ SINGLE (GET)
+// Read one
 app.get("/users/:id", async (req, res) => {
-    try {
-        const user = await User.findById(req.params.id);
-
-        if (!user) return res.status(404).send({ message: "User Not Found" });
-
-        res.send({ message: "Single User", data: user });
-    } catch (err) {
-        res.status(400).send({ error: "Invalid ID" });
-    }
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).send({ message: "User Not Found" });
+    res.send({ message: "Single User", data: user });
 });
 
-// UPDATE (PUT)
+// Update
 app.put("/users/:id", async (req, res) => {
-    try {
-        const user = await User.findByIdAndUpdate(
-            req.params.id,
-            req.body,
-            { new: true }
-        );
-
-        if (!user) return res.status(404).send({ message: "User Not Found" });
-
-        res.send({ message: "User Updated", data: user });
-    } catch (err) {
-        res.status(400).send({ error: "Invalid ID" });
-    }
+    const user = await User.findByIdAndUpdate(req.params.id, req.body, {
+        new: true,
+        runValidators: true
+    });
+    if (!user) return res.status(404).send({ message: "User Not Found" });
+    res.send({ message: "User Updated", data: user });
 });
 
-// DELETE (DELETE)
+// Delete
 app.delete("/users/:id", async (req, res) => {
-    try {
-        await User.findByIdAndDelete(req.params.id);
-        res.send({ message: "User Deleted" });
-    } catch (err) {
-        res.status(400).send({ error: "Invalid ID" });
-    }
+    const user = await User.findByIdAndDelete(req.params.id);
+    if (!user) return res.status(404).send({ message: "User Not Found" });
+    res.send({ message: "User Deleted" });
 });
 
-app.listen(5000, () => {
-    console.log("Server running at http://localhost:5000");
+// Express 5 passes rejected promises here, so routes need no try/catch
+app.use((err, req, res, next) => {
+    if (err.name === "CastError") return res.status(400).send({ error: "Invalid ID" });
+    if (err.name === "ValidationError") return res.status(400).send({ error: err.message });
+    if (err.code === 11000) return res.status(409).send({ error: "Email already exists" });
+    if (err.type === "entity.parse.failed") return res.status(400).send({ error: "Invalid JSON" });
+    console.error(err);
+    res.status(500).send({ error: "Internal server error" });
 });
 
+mongoose
+    .connect(process.env.MONGO_URI)
+    .then(() => {
+        console.log("MongoDB connected");
+        app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
+    })
+    .catch((err) => {
+        console.error("MongoDB connection failed:", err.message);
+        process.exit(1);
+    });
